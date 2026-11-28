@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ConfigGuard – Dockerfile Security Analyzer</title>
+<style>
+:root{--paper:#F4F7FA;--panel:#fff;--ink:#102A43;--muted:#5A6B7B;--rule:#D6DEE7;--accent:#0B5C73;--aink:#fff;
+--high:#B42318;--hbg:#FDECEA;--med:#A15C07;--mbg:#FFF3DC;--low:#1D5FBF;--lbg:#E8F0FD;--good:#1B7F4B;--abg:#E3F5EA;--dbg:#FCE7E5;
+--mono:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0E1A26;--panel:#152433;--ink:#E6EEF6;--muted:#9DB0C2;--rule:#2A3D50;--accent:#5CC2DC;--aink:#06222C;--high:#FF8A7E;--hbg:#3A1B19;--med:#F2B35A;--mbg:#3A2A10;--low:#7FB0FF;--lbg:#16294A;--good:#5FD497;--abg:#15392A;--dbg:#40201E}}
+:root[data-theme="dark"]{--paper:#0E1A26;--panel:#152433;--ink:#E6EEF6;--muted:#9DB0C2;--rule:#2A3D50;--accent:#5CC2DC;--aink:#06222C;--high:#FF8A7E;--hbg:#3A1B19;--med:#F2B35A;--mbg:#3A2A10;--low:#7FB0FF;--lbg:#16294A;--good:#5FD497;--abg:#15392A;--dbg:#40201E}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
+.top{display:flex;justify-content:space-between;align-items:center;padding-top:20px}
+.brand{font:600 20px var(--serif)}
+.top button{font-size:13px}
+.hero{padding:36px 0 28px}
+h1{font:600 clamp(32px,5.2vw,56px)/1.05 var(--serif);letter-spacing:-.02em;margin:0 0 14px;max-width:18ch}
+.hero p{color:var(--muted);max-width:56ch;margin:0 0 20px;font-size:17px}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+button,.btn{font:500 14px var(--sans);padding:9px 14px;border-radius:8px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover,.btn:hover{border-color:var(--accent)}
+.primary{background:var(--accent);color:var(--aink);border-color:var(--accent);padding:11px 18px;font-size:15px}
+.tool{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:24px;align-items:start;padding-bottom:40px}
+@media (max-width:900px){.tool{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px}
+.in{position:sticky;top:calc(16px + env(safe-area-inset-top,0px))}
+@media (max-width:900px){.in{position:static}}
+h2{font:600 19px/1.3 var(--serif);margin:0 0 10px}
+textarea{width:100%;min-height:330px;resize:vertical;font:13px/1.55 var(--mono);color:var(--ink);background:var(--paper);border:1px dashed var(--rule);border-radius:8px;padding:12px}
+textarea.drag{border-color:var(--accent);background:var(--lbg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+#run{width:100%;margin-top:10px}
+#err{color:var(--high);margin:8px 0 0;min-height:1.2em;font-size:14px}
+.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+#out{display:grid;gap:20px;min-width:0}
+.scores{display:flex;flex-wrap:wrap;align-items:center;gap:18px 30px}
+.dw{display:flex;align-items:center;gap:14px}
+.dial{width:96px;height:96px;border-radius:50%;display:grid;place-items:center}
+.dial span{width:74px;height:74px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font:600 28px var(--serif)}
+.dl b{display:block}.dl small{color:var(--muted)}
+.arrow{font-size:28px;color:var(--muted)}
+.sum{margin:0;color:var(--muted);flex-basis:100%}
+.f{border:1px solid var(--rule);border-left-width:5px;border-radius:8px;padding:12px 14px;margin:0 0 10px}
+.f.High{border-left-color:var(--high)}.f.Medium{border-left-color:var(--med)}.f.Low{border-left-color:var(--low)}
+.fh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.fh h3{margin:0;font:600 16px var(--sans)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px}
+.tag.High{background:var(--hbg);color:var(--high)}.tag.Medium{background:var(--mbg);color:var(--med)}.tag.Low{background:var(--lbg);color:var(--low)}
+.tag.auto{background:var(--abg);color:var(--good)}.tag.man{background:var(--paper);color:var(--muted);border:1px solid var(--rule)}
+.ln{color:var(--muted);font-size:13px}
+.f code{display:block;font:12.5px/1.5 var(--mono);background:var(--paper);padding:6px 9px;border-radius:6px;margin:8px 0;overflow-x:auto;white-space:pre}
+.f p{margin:4px 0;font-size:14.5px}
+.dw2{overflow-x:auto;border:1px solid var(--rule);border-radius:8px}
+.diff{display:grid;grid-template-columns:1fr 1fr;min-width:760px;font:12.5px/1.55 var(--mono)}
+.diff .h{padding:6px 10px;font:600 13px var(--sans);background:var(--paper);border-bottom:1px solid var(--rule)}
+.diff .c{padding:1px 10px;white-space:pre-wrap;word-break:break-all;min-height:1.55em}
+.diff .c.n{border-left:1px solid var(--rule)}
+.diff .o.del,.diff .o.chg{background:var(--dbg)}.diff .n.add,.diff .n.chg{background:var(--abg)}
+.empty{color:var(--muted);padding:40px 16px;text-align:center}
+.domains{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-bottom:56px}
+@media (max-width:760px){.domains{grid-template-columns:1fr}}
+.domains h3{font:600 17px var(--serif);margin:0 0 4px}.domains p{margin:0;color:var(--muted);font-size:14.5px}
+footer{border-top:1px solid var(--rule);padding:18px 0 32px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span class="brand">ConfigGuard</span><button id="theme" type="button">Switch theme</button></div>
+  <section class="hero">
+    <h1>Catch insecure Docker settings before they ship.</h1>
+    <p>Paste or upload a Dockerfile. ConfigGuard finds risky settings, explains each one, and generates a corrected file you can download.</p>
+    <div class="cta"><button class="primary" id="demo" type="button">Try the insecure sample</button><a class="btn" href="#tool" style="text-decoration:none">Use my own file</a></div>
+  </section>
+
+  <section class="tool" id="tool">
+    <div class="panel in">
+      <h2>Your Dockerfile</h2>
+      <div class="row">
+        <label class="btn" for="file">Upload file</label><input id="file" type="file" hidden>
+        <button id="sample" type="button">Load sample</button><button id="clear" type="button">Clear</button>
+      </div>
+      <textarea id="src" spellcheck="false" aria-label="Dockerfile contents" placeholder="Paste a Dockerfile here, or drop a file onto this box."></textarea>
+      <button id="run" class="primary" type="button">Analyze Dockerfile</button>
+      <p id="err" role="alert"></p>
+      <p class="hint">Everything runs in your browser. Your file is never uploaded.</p>
+    </div>
+    <div id="out"><div class="panel empty">Results appear here.</div></div>
+  </section>
+
+  <section class="domains" aria-label="Domains covered">
+    <div class="panel"><h3>Web development</h3><p>Upload, analysis dashboard, score and side-by-side diff.</p></div>
+    <div class="panel"><h3>Cybersecurity</h3><p>14 checks: secrets, root user, risky ports, permissions, TLS, remote scripts.</p></div>
+    <div class="panel"><h3>Cloud and DevOps</h3><p>Docker configuration, pinned images, health checks, deployment-ready output.</p></div>
+  </section>
+  <footer>ConfigGuard · Naukri Quest hackathon project</footer>
+</div>
+
+<script>
+const SAMPLE=`FROM python:latest
+ENV APP_ENV=production DB_PASSWORD=admin123
+ENV API_KEY=sk-test-123456
+ADD . /app
+WORKDIR /app
+RUN apt-get update && apt-get install -y curl
+RUN sudo mkdir -p /data
+RUN curl -k -o /tmp/tool.tgz https://example.com/tool.tgz
+RUN curl -sSL http://example.com/install.sh | bash
+RUN pip install -r requirements.txt
+RUN chmod -R 777 /app
+EXPOSE 22 3306 8000
+CMD ["python", "app.py"]
+`;
+const SEC=/(PASS(WORD|WD)?|SECRET|TOKEN|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|CREDENTIAL)/i;
+const RP={21:["FTP","High"],22:["SSH","High"],23:["Telnet","High"],2375:["Docker API","High"],3389:["RDP","High"],3306:["MySQL","Medium"],5432:["PostgreSQL","Medium"],6379:["Redis","Medium"],9200:["Elasticsearch","Medium"],11211:["Memcached","Medium"],27017:["MongoDB","Medium"]};
+const PINS={python:"3.12-slim",node:"20-slim",ubuntu:"24.04",debian:"bookworm-slim",alpine:"3.20",nginx:"1.27-alpine",golang:"1.22-alpine",redis:"7-alpine",postgres:"16-alpine",mysql:"8.4",mongo:"7.0",httpd:"2.4-alpine"};
+const PIPE=/\b(curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b/, CURLK=/(curl\b[^|;&]*?)\s(?:-k|--insecure)(?=\s|$)/, SUDO=/(^|&&\s*|;\s*|\|\|\s*)sudo\s+/;
+const SEV={High:0,Medium:1,Low:2}, W={High:15,Medium:8,Low:3};
+const toks=a=>a.split(/\s+/).filter(Boolean);
+
+function parse(t){const L=t.split(/\r?\n/),ins=[];let i=0;
+ while(i<L.length){let s=L[i].trim();if(!s||s[0]=="#"){i++;continue}
+  const st=i+1;while(s.endsWith("\\")&&i+1<L.length){s=s.slice(0,-1).trimEnd();i++;const n=L[i].trim();s+=" "+(n[0]=="#"?"":n)}
+  s=s.replace(/\\+$/,"").trim();const m=s.match(/^(\S+)\s*([\s\S]*)$/);ins.push({cmd:m[1].toUpperCase(),args:m[2].trim(),line:st,end:i+1});i++}
+ return ins}
+function splitFrom(a){const t=toks(a),f=t.filter(x=>x.startsWith("--")),r=t.filter(x=>!x.startsWith("--"));
+ return{flags:f,image:r[0]||"",alias:r.length>=3&&r[1].toUpperCase()=="AS"?r[2]:null}}
+function splitImg(img){if(img.includes("@"))return[img,null,true];const last=img.split("/").pop();
+ if(last.includes(":")){const k=img.lastIndexOf(":");return[img.slice(0,k),img.slice(k+1),false]}return[img,null,false]}
+function aliases(ins){return new Set(ins.filter(x=>x.cmd=="FROM").map(x=>splitFrom(x.args).alias).filter(Boolean).map(s=>s.toLowerCase()))}
+function finalStage(ins){let k=-1;ins.forEach((x,i)=>{if(x.cmd=="FROM")k=i});return k>=0?ins.slice(k):ins}
+function envPairs(a){const f=toks(a)[0]||"";if(f&&!f.includes("="))return{pairs:[[f,a.trim().slice(f.length).trim()]],legacy:true};
+ const p=[],re=/([^\s=]+)(?:=("[^"]*"|'[^']*'|\S*))?/g;let m;
+ while((m=re.exec(a)))p.push([m[1],m[2]===undefined?null:m[2].replace(/^(["'])(.*)\1$/,"$2")]);return{pairs:p,legacy:false}}
+function range(t){const m=t.match(/^(\d+)(?:-(\d+))?(?:\/(?:tcp|udp|sctp))?$/);return m?[+m[1],+(m[2]||m[1])]:null}
+function risky(t){const r=range(t);return r?Object.keys(RP).map(Number).filter(p=>r[0]<=p&&p<=r[1]):[]}
+const snip=x=>{const s=x.cmd+" "+x.args;return s.length>140?s.slice(0,137)+"...":s};
+const isLocalAdd=a=>{const t=toks(a).filter(x=>!x.startsWith("--"));if(t.length<2)return false;const s=t.slice(0,-1);
+ return!s.some(x=>/^https?:\/\//.test(x))&&!s.some(x=>/\.(tar|tgz|tar\.gz|gz|bz2|xz|zip)$/.test(x))};
+const broad=a=>{const t=toks(a).filter(x=>!x.startsWith("--"));return t.length>=2&&t.length==2&&(t[0]=="."||t[0]=="./")};
+
+function analyze(ins){const out=[],al=aliases(ins),stage=finalStage(ins);
+ const F=(id,title,sev,line,desc,fix,x,auto=true)=>out.push({id,title,severity:sev,line,description:desc,fix,snippet:x?snip(x):"",autofix:auto});
+ for(const x of ins){const a=x.args;
+  if(x.cmd=="FROM"){const{image}=splitFrom(a);if(!image||image.toLowerCase()=="scratch"||image.includes("$")||al.has(image.toLowerCase()))continue;
+   const[name,tag,dg]=splitImg(image),base=name.split("/").pop();
+   if(!dg&&(tag===null||tag=="latest"))F("CG001","Base image is not pinned","Medium",x.line,`“${image}” resolves to whatever is newest at build time, so builds are not reproducible.`,"Pin a specific version, for example python:3.12-slim.",x,base in PINS);
+   if(tag&&(base=="python"||base=="node")&&/^\d+(\.\d+)*$/.test(tag))F("CG013","Full-size base image","Low",x.line,"The default image ships many extra packages, which enlarges the attack surface.",`Use the -slim variant: ${image}-slim.`,x)}
+  if(x.cmd=="ENV"||x.cmd=="ARG")for(const[k,v]of envPairs(a).pairs)if(v&&!v.startsWith("$")&&SEC.test(k))
+   F("CG003",`Hardcoded secret in ${x.cmd} (${k})`,x.cmd=="ENV"?"High":"Medium",x.line,"Values set in a Dockerfile are stored in image layers and visible to anyone who can pull the image.","Remove it and pass the value at runtime (-e, env file or Docker secrets).",x);
+  if(x.cmd=="EXPOSE")for(const t of toks(a))for(const p of risky(t))F("CG004",`Risky port exposed: ${p} (${RP[p][0]})`,RP[p][1],x.line,`Exposing ${RP[p][0]} makes the service reachable if the port is published.`,"Remove this EXPOSE and keep the service internal or on a private network.",x);
+  if(x.cmd=="ADD"){const t=toks(a).filter(y=>!y.startsWith("--"));
+   if(t.slice(0,-1).some(y=>/^https?:\/\//.test(y)))F("CG007","ADD downloads a remote file","Medium",x.line,"Remote content is fetched with no checksum verification.","Download in a RUN step and verify a checksum.",x,false);
+   else if(isLocalAdd(a))F("CG007","ADD used instead of COPY","Low",x.line,"ADD has implicit behaviour (auto-extract, URLs) that can surprise you.","Use COPY for plain local files.",x)}
+  if(x.cmd=="COPY"&&broad(a))F("CG012","Whole build context copied (COPY . .)","Low",x.line,"This can copy .env files, .git history and keys into the image.","Add a .dockerignore and copy only what is needed.",x,false);
+  if(x.cmd=="RUN"){
+   if(/chmod\s+(?:-[A-Za-z]+\s+)*777\b/.test(a))F("CG005","World-writable permissions (chmod 777)","High",x.line,"Any user or process in the container can modify these files.","Use least privilege, for example 755 for directories or 644 for files.",x);
+   if(PIPE.test(a))F("CG006","Remote script piped into a shell","High",x.line,"Running unverified downloaded code during the build is a supply-chain risk.","Download the file, verify its checksum or signature, then run it.",x,false);
+   if(SUDO.test(a))F("CG011","sudo used in RUN","Medium",x.line,"Build steps already run as root, so sudo is unnecessary.","Remove sudo.",x);
+   if(CURLK.test(a)||a.includes("--no-check-certificate"))F("CG014","TLS certificate verification disabled","Medium",x.line,"Downloads can be intercepted or replaced by an attacker.","Remove -k, --insecure or --no-check-certificate.",x);
+   if(a.includes("apt-get install")){const is=[];if(!/apt-get\s+install[^&;|]*--no-install-recommends/.test(a))is.push("--no-install-recommends is missing");if(!a.includes("rm -rf /var/lib/apt/lists"))is.push("the apt cache is not cleaned");
+    if(is.length)F("CG008","apt-get install is not hardened","Low",x.line,"Extra packages and a leftover cache grow the image: "+is.join("; ")+".","Add --no-install-recommends and finish with rm -rf /var/lib/apt/lists/*.",x)}
+   if(/pip3?\s+install/.test(a)&&!a.includes("--no-cache-dir"))F("CG009","pip cache kept in the image","Low",x.line,"Cached wheels make the image larger for no benefit.","Add --no-cache-dir to pip install.",x)}}
+ if(ins.length){const u=stage.filter(x=>x.cmd=="USER"),l=u[u.length-1];
+  if(!l||["root","0"].includes(l.args.split(":")[0].trim().toLowerCase())){const x=l||stage[0];
+   F("CG002","Container runs as root","High",x.line,"Without a USER instruction the app runs as root. If it is compromised, the attacker gets root inside the container.","Create an unprivileged user and switch to it with USER.",x)}
+  if(!ins.some(x=>x.cmd=="HEALTHCHECK"&&x.args.trim().toUpperCase()!="NONE"))F("CG010","No HEALTHCHECK defined","Low",stage[stage.length-1].line,"Without a health check, an orchestrator cannot tell a hung container from a healthy one.","Add a HEALTHCHECK instruction for your app.",stage[stage.length-1])}
+ return out.sort((a,b)=>SEV[a.severity]-SEV[b.severity]||a.line-b.line)}
+
+const score=f=>Math.round(100*Math.exp(-f.reduce((s,x)=>s+W[x.severity],0)/70));
+const grade=s=>s>=80?"Good":s>=50?"Needs work":"Unsafe";
+
+function fixFrom(a,al){const{flags,image,alias}=splitFrom(a);if(!image||image.toLowerCase()=="scratch"||image.includes("$")||al.has(image.toLowerCase()))return[a,null];
+ let[name,tag,dg]=splitImg(image);if(dg)return[a,null];const base=name.split("/").pop();
+ if(tag===null||tag=="latest"){if(base in PINS)tag=PINS[base];else return[a,`# TODO: pin “${image}” to a specific version tag`]}
+ else if((base=="python"||base=="node")&&/^\d+(\.\d+)*$/.test(tag))tag+="-slim";else return[a,null];
+ return[[...flags,name+":"+tag,...(alias?["AS",alias]:[])].join(" "),null]}
+function fixRun(s){s=s.replace(/(chmod\s+(?:-[A-Za-z]+\s+)*)777\b/g,"$1755").replace(SUDO,"$1").replace(CURLK,"$1").replace(/\s--no-check-certificate/g,"");
+ if(s.includes("apt-get install")){s=s.replace(/(apt-get\s+install)(?![^&;|]*--no-install-recommends)/,"$1 --no-install-recommends");if(!s.includes("rm -rf /var/lib/apt/lists"))s+=" && rm -rf /var/lib/apt/lists/*"}
+ if(/pip3?\s+install/.test(s)&&!s.includes("--no-cache-dir"))s=s.replace(/(pip3?\s+install)/,"$1 --no-cache-dir");return s}
+const q=v=>/^[\w.\/:@%+,-]*$/.test(v)?v:'"'+v.replace(/(["\\$`])/g,"\\$1")+'"';
+function transform(x,al){let{cmd,args}=x;const pre=[];
+ if(cmd=="FROM"){const[n,note]=fixFrom(args,al);args=n;if(note)pre.push(note)}
+ else if(cmd=="ADD"){if(isLocalAdd(args))cmd="COPY"}
+ else if(cmd=="ENV"||cmd=="ARG"){const{pairs,legacy}=envPairs(args),bad=pairs.filter(([k,v])=>v&&!v.startsWith("$")&&SEC.test(k));
+  if(bad.length){const keep=pairs.filter(p=>!bad.includes(p)),msg=`# REMOVED: hardcoded secret (${bad.map(b=>b[0]).join(", ")}). Pass it at runtime (docker run -e / Docker secrets).`;
+   return(!keep.length||legacy)?[msg]:[msg,cmd+" "+keep.map(([k,v])=>v===null?k:k+"="+q(v)).join(" ")]}}
+ else if(cmd=="EXPOSE"){const t=toks(args),bad=t.filter(y=>risky(y).length);
+  if(bad.length){const keep=t.filter(y=>!bad.includes(y)),msg=`# REMOVED: unsafe exposed port(s) ${bad.join(" ")} (do not expose admin or database ports)`;return keep.length?[msg,"EXPOSE "+keep.join(" ")]:[msg]}}
+ else if(cmd=="RUN"){if(PIPE.test(args))pre.push("# SECURITY: review manually - download the script, verify its checksum, then run it");args=fixRun(args)}
+ if(cmd=="COPY"&&broad(args))pre.push("# NOTE: make sure .dockerignore excludes .env, .git and other secrets");
+ const nw=(cmd+" "+args).trim();return(!pre.length&&nw==x.cmd+" "+x.args)?null:[...pre,nw]}
+function fix(text){const ins=parse(text);if(!ins.length)return text;const L=text.split(/\r?\n/),al=aliases(ins),stage=finalStage(ins);
+ const base=stage[0].cmd=="FROM"?fixFrom(stage[0].args,al)[0]:"",alp=base.toLowerCase().includes("alpine");
+ const u=stage.filter(x=>x.cmd=="USER"),root=!u.length||["root","0"].includes(u[u.length-1].args.split(":")[0].trim().toLowerCase());
+ const health=ins.some(x=>x.cmd=="HEALTHCHECK"&&x.args.trim().toUpperCase()!="NONE");
+ let port=8000;for(const x of stage)if(x.cmd=="EXPOSE"){const s=toks(x.args).find(t=>range(t)&&!risky(t).length);if(s){port=range(s)[0];break}}
+ const block=[];
+ if(root)block.push("# Run as an unprivileged user (check file ownership and ports below 1024 if the app breaks)","RUN "+(alp?"addgroup -S app && adduser -S -G app app":"groupadd -r app && useradd -r -g app app"),"USER app");
+ if(!health)block.push("# TODO: adjust port and path to your health endpoint (needs curl in the image)",`HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD curl -f http://localhost:${port}/ || exit 1`);
+ const ent=stage.filter(x=>x.cmd=="CMD"||x.cmd=="ENTRYPOINT"),ib=ent.length?ent.reduce((a,b)=>a.line<b.line?a:b):null;
+ const by=new Map(ins.map(x=>[x.line,x])),out=[];let i=1;
+ while(i<=L.length){const x=by.get(i);if(!x){out.push(L[i-1]);i++;continue}
+  if(x===ib)out.push(...block);const n=transform(x,al);out.push(...(n===null?L.slice(x.line-1,x.end):n));i=x.end+1}
+ if(!ib)out.push(...block);return out.join("\n")+"\n"}
+
+function diff(a,b){const n=a.length,m=b.length,D=Array.from({length:n+1},()=>new Uint16Array(m+1));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i][j]=a[i]===b[j]?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
+ const rows=[];let i=0,j=0,del=[],add=[];
+ const flush=()=>{const k=Math.max(del.length,add.length);for(let x=0;x<k;x++)rows.push({o:del[x],n:add[x],k:del[x]!==undefined&&add[x]!==undefined?"chg":del[x]!==undefined?"del":"add"});del=[];add=[]};
+ while(i<n||j<m){if(i<n&&j<m&&a[i]===b[j]){flush();rows.push({o:a[i],n:b[j],k:"eq"});i++;j++}
+  else if(j>=m||(i<n&&D[i+1][j]>=D[i][j+1]))del.push(a[i++]);else add.push(b[j++])}
+ flush();return rows}
+
+const $=s=>document.querySelector(s),src=$("#src"),err=$("#err"),out=$("#out");let fixed="";
+function h(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function dial(v,label,sub){const w=h("div","dw"),d=h("div","dial"),c=v>=80?"var(--good)":v>=50?"var(--med)":"var(--high)";
+ d.style.background=`conic-gradient(${c} ${v}%,var(--rule) 0)`;d.appendChild(h("span",null,String(v)));
+ const l=h("div","dl");l.append(h("b",null,label),h("small",null,sub));w.append(d,l);return w}
+function card(f){const e=h("article","f "+f.severity),hd=h("div","fh");
+ hd.append(h("span","tag "+f.severity,f.severity),h("h3",null,f.title),h("span","ln","Line "+f.line),h("span","tag "+(f.autofix?"auto":"man"),f.autofix?"Fixed in generated file":"Needs manual review"));
+ e.appendChild(hd);if(f.snippet)e.appendChild(h("code",null,f.snippet));
+ const p1=h("p"),p2=h("p");p1.append(h("b",null,"Why it matters: "),f.description);p2.append(h("b",null,"Fix: "),f.fix);e.append(p1,p2);return e}
+function run(){err.textContent="";const t=src.value;
+ if(!t.trim()){err.textContent="Paste a Dockerfile or upload one first.";return}
+ const ins=parse(t);if(!ins.some(x=>x.cmd=="FROM")){err.textContent="This does not look like a Dockerfile: no FROM instruction found.";return}
+ const fs=analyze(ins);fixed=fix(t);const rem=analyze(parse(fixed)),s1=score(fs),s2=score(rem);
+ out.replaceChildren();
+ const sc=h("section","panel");sc.appendChild(h("h2",null,"Security score"));const row=h("div","scores");
+ row.append(dial(s1,"Before",grade(s1)),h("span","arrow","→"),dial(s2,"After fixes",grade(s2)));
+ const c={High:0,Medium:0,Low:0};fs.forEach(f=>c[f.severity]++);
+ row.appendChild(h("p","sum",fs.length?`${fs.length} findings: ${c.High} high, ${c.Medium} medium, ${c.Low} low. ${fs.filter(f=>f.autofix).length} fixed automatically in the generated file.`:"No issues found."));
+ sc.appendChild(row);out.appendChild(sc);
+ const fp=h("section","panel");fp.appendChild(h("h2",null,"Findings"));
+ if(!fs.length)fp.appendChild(h("p",null,"This Dockerfile passed every check."));fs.forEach(f=>fp.appendChild(card(f)));out.appendChild(fp);
+ const dp=h("section","panel");dp.appendChild(h("h2",null,"Corrected Dockerfile"));
+ const act=h("div","row"),dl=h("button",null,"Download fixed Dockerfile"),cp=h("button",null,"Copy to clipboard");dl.type=cp.type="button";
+ dl.onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([fixed],{type:"text/plain"}));a.download="Dockerfile.fixed";a.click();URL.revokeObjectURL(a.href)};
+ cp.onclick=async()=>{try{await navigator.clipboard.writeText(fixed);cp.textContent="Copied"}catch{cp.textContent="Copy failed"}setTimeout(()=>cp.textContent="Copy to clipboard",1500)};
+ act.append(dl,cp);dp.appendChild(act);
+ const wr=h("div","dw2"),g=h("div","diff");g.append(h("div","h","Original"),h("div","h","Fixed"));
+ diff(t.split(/\r?\n/).filter((_,i,a)=>i<a.length-(t.endsWith("\n")?1:0)),fixed.replace(/\n$/,"").split("\n")).forEach(r=>g.append(h("div","c o "+r.k,r.o??""),h("div","c n "+r.k,r.n??"")));
+ wr.appendChild(g);dp.appendChild(wr);
+ if(rem.length)dp.appendChild(h("p","hint",`${rem.length} item(s) still need your review: `+rem.map(f=>`${f.title} (line ${f.line} of the fixed file)`).join("; ")+"."));
+ dp.appendChild(h("p","hint","Review the generated file before deploying. Check file ownership and the HEALTHCHECK command for your app."));
+ out.appendChild(dp);out.scrollIntoView({behavior:"smooth",block:"start"})}
+function readFile(f){if(!f)return;if(f.size>1e6){err.textContent="File is larger than 1 MB.";return}const r=new FileReader();r.onload=()=>{src.value=r.result;run()};r.readAsText(f)}
+$("#run").onclick=run;$("#file").onchange=e=>readFile(e.target.files[0]);
+$("#sample").onclick=()=>{src.value=SAMPLE;run()};$("#demo").onclick=()=>{src.value=SAMPLE;run()};
+$("#clear").onclick=()=>{src.value="";err.textContent=""};
+["dragover","dragenter"].forEach(v=>src.addEventListener(v,e=>{e.preventDefault();src.classList.add("drag")}));
+["dragleave","drop"].forEach(v=>src.addEventListener(v,()=>src.classList.remove("drag")));
+src.addEventListener("drop",e=>{e.preventDefault();readFile(e.dataTransfer.files[0])});
+$("#theme").onclick=()=>{const r=document.documentElement,d=r.dataset.theme?r.dataset.theme=="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=d?"light":"dark"};
+</script>
+</body>
+</html>
